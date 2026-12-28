@@ -161,7 +161,8 @@ tbody tr:last-child td{border-bottom:none}
     <div class="stat"><small>رأس مال اليوم</small><b id="dCap">–</b><div class="hint">مشتريات اليوم</div></div>
     <div class="stat"><small>سددت للمورد اليوم</small><b id="dPaid">–</b><div class="hint">دفعات المورد</div></div>
     <div class="stat"><small>تخازين اليوم</small><b id="dFree">–</b><div class="hint">مجاني / بلاش</div></div>
-    <div class="stat span-2" id="netCard"><small id="netLabel">المكسب أو الخسارة</small><b id="dNet">–</b><div class="hint">مبيعات اليوم − رأس مال اليوم</div></div>
+    <div class="stat" id="netCard"><small id="netLabel">المكسب أو الخسارة</small><b id="dNet">–</b><div class="hint">مبيعات اليوم − رأس مال اليوم</div></div>
+    <div class="stat" id="allNetCard"><small id="allNetLabel">مجموع المكاسب كلها</small><b id="allNet">–</b><div class="hint">كل المبيعات − كل رأس المال</div></div>
   </div>
 
   <p id="msg" role="status">جاري التحميل…</p>
@@ -215,21 +216,29 @@ function render(){
   $('sales').textContent='';$('buys').textContent='';$('paids').textContent='';
   const now=cur(),d={total:0,cash:0,debt:0,cap:0,free:0,paid:0};
   let buyCnt=0,paidCnt=0,saleCnt=0;
-  let boughtPieces=0,soldPieces=0,allUnpaidDebt=0;
+  let boughtPieces=0,soldPieces=0,allUnpaidDebt=0,allSales=0,allCap=0;
 
   rows.forEach(r=>{
-    if(r.type==='buy')boughtPieces+=(Number(r.cartons)||0)*8;
+    if(r.type==='buy'){
+      boughtPieces+=(Number(r.cartons)||0)*8;
+      allCap+=Number(r.cost)||0;
+    }
     if(r.type==='sale'){
       soldPieces+=Number(r.qty)||0;
-      if(r.pay==='debt'&&!r.paid){
-        const s=r.pay==='free'?0:(r.total||(r.qty*r.price)||0);
-        allUnpaidDebt+=s;
-      }
+      const s=r.pay==='free'?0:(r.total||(r.qty*r.price)||0);
+      allSales+=s;
+      if(r.pay==='debt'&&!r.paid)allUnpaidDebt+=s;
     }
   });
   const remPieces=boughtPieces-soldPieces;
   $('stockSummary').textContent=`المخزون المتبقي: ${money(remPieces)} حبة (${money(remPieces/8)} قرف)`;
   $('allDebtHint').textContent=`إجمالي الديون: ${money(allUnpaidDebt)}`;
+
+  const totalNet=allSales-allCap;
+  $('allNetLabel').textContent=totalNet<0?'مجموع الخسائر كلها':'مجموع المكاسب كلها';
+  $('allNet').textContent=(totalNet<0?'-':'')+money(Math.abs(totalNet));
+  $('allNet').className=totalNet<0?'debt':totalNet>0?'ok':'';
+  $('allNetCard').classList.toggle('debt-card',totalNet<0);
 
   $('date').value=now;$('dayTitle').textContent=day(now+'T12:00');
   const owing=new Set(rows.filter(r=>r.pay==='debt'&&!r.paid).map(r=>key(r.date)));
@@ -311,7 +320,7 @@ $('png').onclick=async()=>{
     const bodyRows=[...$(id).rows].filter(tr=>!tr.querySelector('.empty')).map(read);
     return {name,w,head:read(t.tHead.rows[0]),rows:bodyRows};
   });
-  const top=130+Math.ceil(stats.length/3)*96;
+  const top=130+Math.ceil(stats.length/4)*96;
   const H=tables.reduce((h,t)=>h+70+(t.rows.length+1)*R,top)+M;
   const scale=Math.min(2,16000/H),c=document.createElement('canvas');
   c.width=W*scale;c.height=H*scale;
@@ -321,12 +330,12 @@ $('png').onclick=async()=>{
   box(0,0,W,H,'#f2f5f3');box(0,0,W,100,'#0f6b4f');
   text('دفتر الحسابات (عرض فقط)',W-M,50,34,'#fff',540,true);
   text(day(cur()+'T12:00'),M,50,20,'#fff',300,false,'left');
-  const sw=(W-2*M-24)/3;
+  const sw=(W-2*M-36)/4;
   stats.forEach(([label,value],i)=>{
-    const a=W-M-sw-(i%3)*(sw+12),y=118+Math.floor(i/3)*96;
+    const a=W-M-sw-(i%4)*(sw+12),y=118+Math.floor(i/4)*96;
     box(a,y,sw,84,'#fff');
-    text(label,a+sw-14,y+24,17,'#5b6d64',sw-28);
-    text(value,a+sw-14,y+58,28,'#12251d',sw-28,true);
+    text(label,a+sw-14,y+24,16,'#5b6d64',sw-28);
+    text(value,a+sw-14,y+58,26,'#12251d',sw-28,true);
   });
   let y=top;
   tables.forEach(t=>{
