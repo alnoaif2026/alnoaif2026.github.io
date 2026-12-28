@@ -1,1 +1,264 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتر الحسابات</title>
+<meta name="claude:search" content="دفتر حسابات عربي لبيع الأقراف، القرف 8 حبات. تسجل فيه المشتريات من المورد والمبيعات بالحبة، كاش أو دين مع موعد السداد. يعرض المخزون والديون ورأس المال في جداول.">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2f0;--card:#fff;--ink:#14261f;--mut:#5d6f67;--line:#d3ddd8;--acc:#0f6b4f;--on:#fff;--debt:#a8431b}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101815;--card:#18231f;--ink:#e6efea;--mut:#98aaa2;--line:#2c3b35;--acc:#4cc39a;--on:#08140f;--debt:#f09a6e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101815;--card:#18231f;--ink:#e6efea;--mut:#98aaa2;--line:#2c3b35;--acc:#4cc39a;--on:#08140f;--debt:#f09a6e}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Tajawal,Tahoma,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{font-size:28px;margin:0 0 12px}h2{font-size:19px;margin:22px 0 8px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stats div{background:var(--card);padding:10px 12px;color:var(--mut);font-size:14px}
+.stats b{display:block;font-size:22px;color:var(--ink)}
+.day{display:grid;grid-template-columns:auto 1fr auto;gap:8px;margin-bottom:8px}.day input,.day select{margin:0;background:var(--card);min-width:0}
+.tabs{display:flex;gap:8px;margin:18px 0 10px}
+button{font:700 15px Tajawal,Tahoma,sans-serif;border:1px solid var(--acc);border-radius:8px;background:transparent;color:var(--acc);padding:9px 14px;cursor:pointer}
+.tabs button{flex:1}button.on,.save{background:var(--acc);color:var(--on)}
+button:disabled{opacity:.5}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--card);padding:14px;border-radius:12px}
+label{font-size:14px;color:var(--mut);display:block}
+input,select{display:block;width:100%;font:16px Tajawal,Tahoma,sans-serif;padding:9px;margin-top:3px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.wide{grid-column:1/-1}[hidden]{display:none!important}
+.scroll{overflow-x:auto;background:var(--card);border-radius:12px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--mut)}td button{padding:3px 9px;font-size:13px}
+.debt{color:var(--debt);font-weight:700}
+#msg{color:var(--debt);min-height:1.5em;margin:6px 0}
+.out{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.out button{flex:1}
+@media print{:root,:root[data-theme]{--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#999;--debt:#000;color-scheme:light}.day,.tabs,.form,.out,#msg,td button,th:last-child,td:last-child{display:none!important}.scroll{overflow:visible}table{white-space:normal;font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>دفتر الحسابات</h1>
+
+<div class="day"><button id="prev">اليوم السابق</button><input type="date" id="date" aria-label="اختر اليوم"><button id="next">اليوم التالي</button>
+<select id="days" class="wide" aria-label="الأيام المسجلة"></select></div>
+<h2 id="dayTitle"></h2>
+<div class="stats">
+<div>مبيعات اليوم<b id="dTotal">–</b></div>
+<div>كاش اليوم<b id="dCash">–</b></div>
+<div>ديون اليوم<b id="dDebt" class="debt">–</b></div>
+<div>رأس مال اليوم<b id="dCap">–</b></div>
+<div>سددت للمورد اليوم<b id="dPaid">–</b></div>
+<div style="grid-column:1/-1">تخازين اليوم<b id="dFree">–</b></div>
+<div style="grid-column:1/-1">المكسب أو الخسارة<b id="dNet">–</b></div>
+</div>
+
+<div class="tabs"><button id="tSale" class="on">بيع</button><button id="tBuy">شراء من مورد</button><button id="tPaid">سداد المورد</button></div>
+
+<div class="form" id="sale">
+<label>عدد الحبات (نص = 0.5)<input id="qty" inputmode="decimal"></label>
+<label>سعر الحبة<input id="price" inputmode="decimal"></label>
+<label class="wide">مجموع البيع (اتركه فاضي وينحسب)<input id="sum" inputmode="decimal"></label>
+<label class="wide">اسم المشتري (اختياري)<input id="buyer"></label>
+<label>طريقة الدفع<select id="pay"><option value="cash">كاش</option><option value="debt">دين</option><option value="free">بلاش (مجاني)</option></select></label>
+<label id="dueBox" hidden>متى يسدد؟<input id="due" type="date"></label>
+<button class="save wide" id="addSale" disabled>سجّل البيع</button>
+</div>
+
+<div class="form" id="buy" hidden>
+<label class="wide">اسم العميل اللي اشتريت منه<input id="supplier"></label>
+<label>تسجل بـ<select id="unit"><option value="carton">القرف (×8)</option><option value="piece">الحبة</option></select></label>
+<label><span id="cartonsName">عدد الأقراف</span><input id="cartons" inputmode="decimal"></label>
+<label class="wide">رأس المال (اختياري)<input id="cost" inputmode="decimal" placeholder="المبلغ كامل"></label>
+<button class="save wide" id="addBuy" disabled>سجّل الشراء</button>
+</div>
+<div class="form" id="paid" hidden>
+<label>اسم المورد<input id="paidTo"></label>
+<label>المبلغ اللي سددته<input id="paidAmt" inputmode="decimal"></label>
+<button class="save wide" id="addPaid" disabled>سجّل السداد</button>
+</div>
+<button id="cancel" hidden>إلغاء التعديل</button>
+<p id="msg" role="status">جاري التحميل…</p>
+
+<h2>المشتريات</h2>
+<div class="scroll"><table><thead><tr><th>التاريخ</th><th>اشتريت من</th><th>الأقراف</th><th>الحبات</th><th>رأس المال</th><th></th></tr></thead><tbody id="buys"></tbody></table></div>
+<h2>سداد المورد</h2>
+<div class="scroll"><table><thead><tr><th>التاريخ</th><th>المورد</th><th>المبلغ</th><th></th></tr></thead><tbody id="paids"></tbody></table></div>
+<h2>المبيعات</h2>
+<div class="scroll"><table><thead><tr><th>التاريخ</th><th>المشتري</th><th>الحبات</th><th>السعر</th><th>المجموع</th><th>الدفع</th><th></th></tr></thead><tbody id="sales"></tbody></table></div>
+<div class="out"><button id="png">حفظ صورة PNG</button><button id="print">طباعة</button><button id="share">مشاركة واتساب</button></div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let rows=[],store,editing=null,sel=null;
+const key=d=>new Date(d).toLocaleDateString('en-CA');
+const cur=()=>sel||key(Date.now());
+const num=v=>/^\s*(نص|نصف|[1١]\/[2٢])\s*$/.test(v)?0.5:Number(v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.').trim());
+const money=n=>(Math.round(n*100)/100).toLocaleString('en');
+const day=s=>new Date(s).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',year:'numeric',month:'numeric',day:'numeric'});
+const say=t=>$('msg').textContent=t;
+
+function cell(tr,text,cls){const td=tr.insertCell();td.textContent=text;if(cls)td.className=cls;return td}
+function btn(td,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=()=>fn(b);td.append(b,' ')}
+function del(td,r){btn(td,'حذف',b=>{if(b.dataset.sure)run(store.del(r.id));else{b.dataset.sure=1;b.textContent='متأكد؟'}})}
+async function run(p){try{await p;say('');return true}catch(e){say('ما انحفظ، حاول مرة ثانية.');return false}}
+
+function render(){
+  $('sales').textContent='';$('buys').textContent='';$('paids').textContent='';
+  const now=cur(),d={total:0,cash:0,debt:0,cap:0,free:0,paid:0};
+  $('date').value=now;$('dayTitle').textContent=day(now+'T12:00');
+  const owing=new Set(rows.filter(r=>r.pay==='debt'&&!r.paid).map(r=>key(r.date)));
+  $('days').replaceChildren(new Option('الأيام المسجلة',''),...[...new Set(rows.map(r=>key(r.date)))].sort().reverse().map(k=>new Option(day(k+'T12:00')+(owing.has(k)?' (فيه دين)':''),k)));
+  [...rows].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
+    if(r.type==='paid'){
+      if(key(r.date)!==now)return;d.paid+=r.amount;
+      const tr=$('paids').insertRow();
+      [day(r.date),r.supplier||'—',money(r.amount)].forEach(v=>cell(tr,v));
+      const a=cell(tr,'');btn(a,'تعديل',()=>edit(r));del(a,r);return;
+    }
+    if(r.type==='buy'){
+      if(key(r.date)!==now)return;d.cap+=r.cost||0;
+      const tr=$('buys').insertRow();
+      [day(r.date),r.supplier||'—',r.unit==='piece'?'—':r.cartons,r.cartons*8,r.cost?money(r.cost):'—'].forEach(v=>cell(tr,v));
+      const a=cell(tr,'');btn(a,'تعديل',()=>edit(r));del(a,r);return;
+    }
+    const gift=r.pay==='free',sum=gift?0:r.total||r.qty*r.price,owes=r.pay==='debt'&&!r.paid;
+    if(key(r.date)!==now)return;
+    d.total+=sum;if(gift)d.free+=r.qty;owes?d.debt+=sum:d.cash+=sum;
+    const tr=$('sales').insertRow();
+    [day(r.date),r.buyer||'—',r.qty,r.price?money(r.price):'—',money(sum)].forEach(v=>cell(tr,v));
+    cell(tr,owes?'دين'+(r.due?'، يسدد '+day(r.due+'T12:00'):''):r.pay==='debt'?'دين مسدد':gift?'تخزينه':'كاش',owes?'debt':'');
+    const td=cell(tr,'');
+    if(owes)btn(td,'سدّد',()=>run(store.put({...r,paid:true})));
+    btn(td,'تعديل',()=>edit(r));del(td,r);
+  });
+  const net=d.total-d.cap;$('dNet').parentNode.firstChild.textContent=net>0?'مكسب اليوم':net<0?'خسارة اليوم':'المكسب أو الخسارة';$('dNet').textContent=money(Math.abs(net));$('dNet').className=net<0?'debt':'';
+  $('dPaid').textContent=money(d.paid);$('dFree').textContent=money(d.free)+' حبة';$('dTotal').textContent=money(d.total);$('dCash').textContent=money(d.cash);$('dDebt').textContent=money(d.debt);$('dCap').textContent=money(d.cap);
+}
+function ready(){$('addSale').disabled=$('addBuy').disabled=$('addPaid').disabled=false;say('')}
+const newRow=o=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:(cur()===key(Date.now())?new Date():new Date(cur()+'T12:00')).toISOString(),...o});
+
+function local(){
+  const KEY='aqraf';
+  try{rows=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+  const save=next=>{localStorage.setItem(KEY,JSON.stringify(next));rows=next;render()};
+  store={put:async r=>save([...rows.filter(x=>x.id!==r.id),r]),del:async id=>save(rows.filter(x=>x.id!==id))};
+  ready();render();say('الحفظ على هذا الجهاز فقط.');
+}
+
+function go(k){const t=key(Date.now());sel=k&&k!==t?k:null;reset();render()}
+function step(n){const d=new Date(cur()+'T12:00');d.setDate(d.getDate()+n);go(key(d))}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('date').onchange=$('days').onchange=e=>go(e.target.value);
+function unitName(){$('cartonsName').textContent=$('unit').value==='piece'?'عدد الحبات':'عدد الأقراف'}
+$('unit').onchange=unitName;
+function fill(o){for(const k in o)$(k).value=o[k]||''}
+function reset(){
+  editing=null;$('cancel').hidden=true;$('addSale').textContent='سجّل البيع';$('addBuy').textContent='سجّل الشراء';
+  fill({qty:'',price:'',sum:'',buyer:'',due:'',cartons:'',cost:'',supplier:'',paidTo:'',paidAmt:''});$('addPaid').textContent='سجّل السداد';
+  $('unit').value='carton';unitName();$('pay').value='cash';$('dueBox').hidden=true;$('sum').placeholder='';
+}
+function edit(r){
+  reset();editing=r;tab(r.type);$('cancel').hidden=false;
+  if(r.type==='paid'){fill({paidTo:r.supplier,paidAmt:r.amount});$('addPaid').textContent='احفظ التعديل'}
+  else if(r.type==='buy'){$('unit').value=r.unit||'carton';unitName();fill({cartons:r.unit==='piece'?r.cartons*8:r.cartons,cost:r.cost,supplier:r.supplier});$('addBuy').textContent='احفظ التعديل'}
+  else{fill({qty:r.qty,price:r.price,sum:r.total,buyer:r.buyer,due:r.due});$('pay').value=r.pay;$('dueBox').hidden=r.pay!=='debt';$('addSale').textContent='احفظ التعديل'}
+  $(r.type).scrollIntoView();
+}
+const record=o=>editing?{...editing,...o}:newRow(o);
+function tab(t){for(const [id,b] of [['sale','tSale'],['buy','tBuy'],['paid','tPaid']]){$(id).hidden=id!==t;$(b).className=id===t?'on':''}}
+$('tSale').onclick=()=>{reset();tab('sale')};$('tBuy').onclick=()=>{reset();tab('buy')};$('tPaid').onclick=()=>{reset();tab('paid')};$('cancel').onclick=reset;
+$('qty').oninput=$('price').oninput=()=>{const t=num($('qty').value)*num($('price').value);$('sum').placeholder=t>0?money(t):''};
+$('pay').onchange=()=>$('dueBox').hidden=$('pay').value!=='debt';
+
+$('addSale').onclick=async()=>{
+  const qty=num($('qty').value),price=num($('price').value),pay=$('pay').value,total=num($('sum').value),gift=pay==='free';
+  if(!(qty>0)||!(price>=0)||!(total>=0)||!(gift||price||total))return say('اكتب عدد الحبات، ومعه سعر الحبة أو المجموع.');
+  if(await run(store.put(record({type:'sale',qty,price:gift?0:price,total:gift?0:total,buyer:$('buyer').value.trim(),pay,due:pay==='debt'?$('due').value:'',paid:pay==='debt'&&editing?.pay==='debt'&&editing.paid}))))
+    reset();
+};
+$('addBuy').onclick=async()=>{
+  const unit=$('unit').value,n=num($('cartons').value),cartons=unit==='piece'?n/8:n,cost=num($('cost').value),supplier=$('supplier').value.trim();
+  if(!(unit==='piece'?n>0:Number.isInteger(n)&&n>0)||!(cost>=0))return say('اكتب العدد (الأقراف رقم صحيح)، ورأس المال رقم أو اتركه فاضي.');
+  if(await run(store.put(record({type:'buy',unit,cartons,cost,supplier}))))
+    reset();
+};
+$('addPaid').onclick=async()=>{
+  const amount=num($('paidAmt').value),supplier=$('paidTo').value.trim();
+  if(!(amount>0))return say('اكتب المبلغ اللي سددته.');
+  if(await run(store.put(record({type:'paid',amount,supplier}))))
+    reset();
+};
+$('print').onclick=()=>print();
+$('png').onclick=async()=>{
+  await document.fonts.ready;
+  const W=1000,M=32,R=44;
+  const stats=[...document.querySelectorAll('.stats div')].map(d=>[d.firstChild.textContent,d.querySelector('b').textContent]);
+  const tables=[['المشتريات','buys',[1.2,1.8,1,1,1]],['سداد المورد','paids',[1.2,1.8,1]],['المبيعات','sales',[1.1,1.3,.7,.7,.9,1.9]]].map(([name,id,w])=>{
+    const t=$(id).parentNode;
+    const read=tr=>[...tr.cells].slice(0,-1).map(c=>c.textContent);
+    return {name,w,head:read(t.tHead.rows[0]),rows:[...$(id).rows].map(read)};
+  });
+  const top=130+Math.ceil(stats.length/3)*96;
+  const H=tables.reduce((h,t)=>h+70+(t.rows.length+1)*R,top)+M;
+  const scale=Math.min(2,16000/H),c=document.createElement('canvas');
+  c.width=W*scale;c.height=H*scale;
+  const x=c.getContext('2d');x.scale(scale,scale);x.direction='rtl';x.textBaseline='middle';
+  const box=(a,y,w,h,col)=>{x.fillStyle=col;x.fillRect(a,y,w,h)};
+  const text=(t,a,y,size,col,max,bold,align='right')=>{x.font=(bold?'800 ':'400 ')+size+'px Tajawal,Tahoma,sans-serif';x.fillStyle=col;x.textAlign=align;x.fillText(t,a,y,max)};
+  box(0,0,W,H,'#eef2f0');box(0,0,W,100,'#0f6b4f');
+  text('دفتر الحسابات',W-M,50,36,'#fff',500,true);
+  text(day(cur()+'T12:00'),M,50,20,'#fff',300,false,'left');
+  const sw=(W-2*M-24)/3;
+  stats.forEach(([label,value],i)=>{
+    const a=W-M-sw-(i%3)*(sw+12),y=118+Math.floor(i/3)*96;
+    box(a,y,sw,84,'#fff');
+    text(label,a+sw-14,y+24,17,'#5d6f67',sw-28);
+    text(value,a+sw-14,y+58,28,'#14261f',sw-28,true);
+  });
+  let y=top;
+  tables.forEach(t=>{
+    text(t.name,W-M,y+38,24,'#14261f',300,true);y+=70;
+    const sum=t.w.reduce((a,b)=>a+b);
+    [t.head,...t.rows].forEach((row,n)=>{
+      box(M,y,W-2*M,R,n===0?'#d6e8e0':n%2?'#fff':'#f6f9f8');
+      let right=W-M;
+      row.forEach((v,i)=>{const w=(W-2*M)*t.w[i]/sum;text(v,right-10,y+R/2,17,v.startsWith('دين،')?'#a8431b':'#14261f',w-16,n===0);right-=w});
+      y+=R;
+    });
+  });
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='daftar-alaqraf.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+};
+$('share').onclick=async()=>{
+  const lines=['دفتر الحسابات',day(cur()+'T12:00'),''];
+  document.querySelectorAll('.stats div').forEach(d=>lines.push(d.firstChild.textContent+': '+d.querySelector('b').textContent));
+  [['المشتريات','buys'],['سداد المورد','paids'],['المبيعات','sales']].forEach(([name,id])=>{
+    const body=$(id),head=[...body.parentNode.tHead.rows[0].cells].slice(0,-1).map(c=>c.textContent);
+    lines.push('','== '+name+' ==');
+    [...body.rows].forEach(tr=>{[...tr.cells].slice(0,-1).forEach((c,i)=>lines.push(head[i]+': '+c.textContent));lines.push('----------')});
+  });
+  const text=lines.join('\n');
+  if(navigator.share){
+    try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}
+  }
+  location.href='https://wa.me/?text='+encodeURIComponent(text);
+};
+// حط هنا مفتاح الويب من إعدادات المشروع
+const API_KEY='AIzaSyCVMrpeisKpPiZvHbIjzaFSFJDc_FTx4sI';
+function cloud(){
+  if(API_KEY.startsWith('PASTE')||!window.firebase){local();return say(window.firebase?'Firebase ما تفعّل: حط المفتاح في الملف. الحفظ على هذا الجهاز فقط.':'ما وصلنا لـ Firebase. الحفظ على هذا الجهاز فقط.')}
+  firebase.initializeApp({apiKey:API_KEY,authDomain:'alnoaif.firebaseapp.com',projectId:'alnoaif',databaseURL:'https://alnoaif-default-rtdb.firebaseio.com'});
+  const ref=firebase.database().ref('hisabat2027');
+  const fail=()=>say('ما قدرنا نقرا البيانات، تأكد من قواعد Firebase.');
+  store={put:x=>ref.child(x.id).set(JSON.parse(JSON.stringify(x))),del:id=>ref.child(id).remove()};
+  say('جاري التحميل…');
+  ref.on('value',snap=>{rows=Object.values(snap.val()||{});ready();render()},fail);
+}
+cloud();
+</script>
+</body>
+</html>
 
