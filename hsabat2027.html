@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=980">
 <title>دفتر الحسابات</title>
-<meta name="claude:search" content="دفتر حسابات عربي لبيع الأقراف، القرف 8 حبات. صفحة عرض للمبيعات والمشتريات والديون والمخزون ورأس المال.">
+<meta name="claude:search" content="دفتر حسابات عربي بالحبة. صفحة عرض للمبيعات والمشتريات والديون والمخزون ورأس المال.">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -63,6 +63,7 @@ background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.2
 background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.28);
 border-radius:10px;padding:7px 14px;font:700 13px "Tajawal",Tahoma,sans-serif;cursor:pointer;
 }
+[data-stats="off"] .stat-part{display:none!important}
 .ghost-btn:hover{background:rgba(255,255,255,.24)}
 
 .daybar{
@@ -127,13 +128,20 @@ tbody tr:last-child td{border-bottom:none}
 .tag-debt{background:var(--debt-soft);color:var(--debt)}
 .tag-free{background:rgba(120,130,140,.14);color:var(--mut)}
 
+.tag-late{background:var(--debt);color:var(--card)}
+tr.late td:first-child{box-shadow:inset -4px 0 0 var(--debt)}
+.part{margin:34px 0 0;padding-top:18px;border-top:2px solid var(--line);font-size:21px;font-weight:800}
+.note{margin:7px 2px 0;font-size:12.5px;color:var(--mut)}
+.mini{padding:4px 12px;font-size:13px}
+.day-sub.low{color:var(--debt)}
+
 .out{display:flex;gap:10px;margin-top:24px}
 .out button{flex:1}
 
 @media print{
 body{min-width:0}
 :root,:root[data-theme]{--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#999;--debt:#000;--shadow:none;color-scheme:light}
-.daybar,.out,#msg,.ghost-btn{display:none!important}
+.daybar,.out,#msg,.ghost-btn,.mini{display:none!important}
 .topbar{background:#0f6b4f!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
@@ -145,11 +153,12 @@ body{min-width:0}
   <header class="topbar">
     <div>
       <h1>دفتر الحسابات</h1>
-      <p>صفحة عرض فقط – القرف 8 حبات (متابعة المخزون، المبيعات، الديون، ورأس المال)</p>
+      <p>متابعة المخزون والمبيعات والديون ورأس المال</p>
     </div>
     <div class="top-actions">
       <span class="pill">عرض فقط</span>
       <span class="pill"><span class="dot" id="connDot"></span><span id="connLabel">جاري الربط…</span></span>
+      <button type="button" class="ghost-btn" id="statsBtn">إخفاء الإحصائيات</button>
       <button type="button" class="ghost-btn" id="themeBtn">الوضع الليلي</button>
     </div>
   </header>
@@ -163,30 +172,42 @@ body{min-width:0}
 
   <div class="day-heading">
     <h2 id="dayTitle"></h2>
-    <span class="day-sub" id="stockSummary">المخزون المتبقي: –</span>
+    <span class="day-sub stat-part" id="stockSummary">المخزون المتبقي: –</span>
   </div>
 
-  <div class="stats">
-    <div class="stat"><small>مبيعات اليوم</small><b id="dTotal">–</b><div class="hint">كاش + دين</div></div>
-    <div class="stat"><small>كاش اليوم</small><b id="dCash" class="ok">–</b><div class="hint">المحصّل فعلياً</div></div>
+  <div class="stats stat-part">
+    <div class="stat"><small>مبيعات اليوم</small><b id="dTotal">–</b><div class="hint">قيمة كل مبيعات اليوم</div></div>
+    <div class="stat"><small>كاش اليوم</small><b id="dCash" class="ok">–</b><div class="hint" id="cashHint">المحصّل فعلياً</div></div>
     <div class="stat debt-card"><small>ديون اليوم</small><b id="dDebt" class="debt">–</b><div class="hint" id="allDebtHint">إجمالي الديون: –</div></div>
     <div class="stat"><small>رأس مال اليوم</small><b id="dCap">–</b><div class="hint">مشتريات اليوم</div></div>
     <div class="stat"><small>سددت للمورد اليوم</small><b id="dPaid">–</b><div class="hint">دفعات المورد</div></div>
     <div class="stat"><small>تخازين اليوم</small><b id="dFree">–</b><div class="hint">مجاني / بلاش</div></div>
-    <div class="stat" id="netCard"><small id="netLabel">المكسب أو الخسارة</small><b id="dNet">–</b><div class="hint">مبيعات اليوم − رأس مال اليوم</div></div>
-    <div class="stat" id="allNetCard"><small id="allNetLabel">مجموع المكاسب كلها</small><b id="allNet">–</b><div class="hint">كل المبيعات − كل رأس المال</div></div>
+    <div class="stat" id="netCard"><small id="netLabel">المكسب أو الخسارة</small><b id="dNet">–</b><div class="hint">المبيعات − تكلفة المباع</div></div>
+    <div class="stat" id="allNetCard"><small id="allNetLabel">مجموع المكاسب كلها</small><b id="allNet">–</b><div class="hint">كل المبيعات − تكلفة المباع</div></div>
   </div>
 
   <p id="msg" role="status">جاري التحميل…</p>
 
   <div class="section-hdr"><h3>المشتريات</h3><span class="badge" id="buyCount">0</span></div>
-  <div class="scroll"><table><thead><tr><th>التاريخ</th><th>اشتريت من</th><th>الأقراف</th><th>الحبات</th><th>رأس المال</th></tr></thead><tbody id="buys"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>التاريخ</th><th>اشتريت من</th><th>الحبات</th><th>رأس المال</th></tr></thead><tbody id="buys"></tbody></table></div>
 
   <div class="section-hdr"><h3>سداد المورد</h3><span class="badge" id="paidCount">0</span></div>
   <div class="scroll"><table><thead><tr><th>التاريخ</th><th>المورد</th><th>المبلغ</th></tr></thead><tbody id="paids"></tbody></table></div>
 
   <div class="section-hdr"><h3>المبيعات</h3><span class="badge" id="saleCount">0</span></div>
   <div class="scroll"><table><thead><tr><th>التاريخ</th><th>المشتري</th><th>الحبات</th><th>السعر</th><th>المجموع</th><th>الدفع</th></tr></thead><tbody id="sales"></tbody></table></div>
+
+  <h2 class="part">الحساب العام</h2>
+
+  <div class="section-hdr stat-part"><h3>ملخص الفترة</h3></div>
+  <div class="scroll stat-part"><table><thead><tr><th>الفترة</th><th>المبيعات</th><th>المحصّل</th><th>ديون باقية</th><th>المشتريات</th><th>المكسب</th></tr></thead><tbody id="periods"></tbody></table></div>
+
+  <div class="section-hdr"><h3>ديون الزبائن</h3><span class="badge" id="debtorCount">0</span></div>
+  <div class="scroll"><table><thead><tr><th>الزبون</th><th>عليه</th><th>منها متأخر</th><th>أقرب موعد سداد</th><th>تذكير</th></tr></thead><tbody id="debtors"></tbody></table></div>
+
+  <div class="section-hdr"><h3>حساب الموردين</h3><span class="badge" id="supCount">0</span></div>
+  <div class="scroll"><table><thead><tr><th>المورد</th><th>اشتريت منه</th><th>سددت له</th><th>الباقي له</th></tr></thead><tbody id="suppliers"></tbody></table></div>
+  <p class="note" id="supNote">الباقي للمورد = كل المشتريات منه − كل ما سُجّل في سداد المورد.</p>
 
   <div class="out">
     <button type="button" id="png">حفظ صورة PNG</button>
@@ -208,17 +229,29 @@ const money=n=>(Math.round(n*100)/100).toLocaleString('en');
 const day=s=>new Date(s).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',year:'numeric',month:'numeric',day:'numeric'});
 const say=t=>$('msg').textContent=t;
 
+const read=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 function setTheme(mode){
   document.documentElement.setAttribute('data-theme',mode);
-  localStorage.setItem('aqraf_theme',mode);
+  keep('aqraf_theme',mode);
   $('themeBtn').textContent=mode==='dark'?'الوضع النهاري':'الوضع الليلي';
 }
 (()=>{
-  const saved=localStorage.getItem('aqraf_theme');
+  const saved=read('aqraf_theme');
   const dark=saved?saved==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
   setTheme(dark?'dark':'light');
 })();
 $('themeBtn').onclick=()=>setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+
+// إظهار أو إخفاء الإحصائيات (الاختيار محفوظ على الجهاز)
+const statsOn=()=>document.documentElement.dataset.stats!=='off';
+function setStats(on){
+  document.documentElement.dataset.stats=on?'on':'off';
+  keep('aqraf_stats',on?'on':'off');
+  $('statsBtn').textContent=on?'إخفاء الإحصائيات':'إظهار الإحصائيات';
+}
+setStats(read('aqraf_stats')!=='off');
+$('statsBtn').onclick=()=>setStats(!statsOn());
 
 function cell(tr,text,cls){const td=tr.insertCell();if(cls)td.className=cls;td.textContent=text;return td}
 function emptyRow(tbody,cols,text){
@@ -226,76 +259,191 @@ function emptyRow(tbody,cols,text){
   const td=tr.insertCell();td.colSpan=cols;td.className='empty';td.textContent=text;
 }
 
+const LOW_STOCK=8; // حد تنبيه المخزون بالحبات
+const n0=v=>Number(v)||0,r2=n=>Math.round(n*100)/100;
+// حبات الشراء: السجل الجديد فيه qty، والقديم محفوظ بالأقراف (×8)
+const pieces=r=>r.qty!=null?n0(r.qty):n0(r.cartons)*8;
+const saleSum=r=>r.pay==='free'?0:n0(r.total)||n0(r.qty)*n0(r.price);
+// تاريخ السداد الكامل إن كان مسجلاً
+function paidKey(r){
+  const v=[r.paidAt,r.paidDate,r.paid].find(v=>(typeof v==='number'&&v>1e11)||(typeof v==='string'&&/^\d{4}-\d\d-\d\d/.test(v)));
+  return v&&!isNaN(new Date(v))?key(v):null;
+}
+// كل مبلغ دخل فعلياً من البيع، بيوم استلامه
+function receipts(r){
+  if(r.type!=='sale'||r.pay==='free')return [];
+  const sum=saleSum(r),sold=key(r.date);
+  if(r.pay!=='debt')return [{k:sold,amount:sum}];
+  const out=[];let rest=sum;
+  Object.values(r.payments||{}).filter(Boolean).forEach(p=>{
+    const amount=Math.min(rest,n0(p.amount));if(amount<=0)return;
+    const ok=p.date&&!isNaN(new Date(p.date));
+    out.push({k:ok?key(p.date):sold,amount,debt:true,undated:!ok});rest=r2(rest-amount);
+  });
+  if(r.paid&&rest>0){const pk=paidKey(r);out.push({k:pk||sold,amount:rest,debt:true,undated:!pk})}
+  return out;
+}
+const gotOf=r=>r2(receipts(r).reduce((a,p)=>a+p.amount,0));
+const leftOf=r=>r.type==='sale'&&r.pay==='debt'?Math.max(0,r2(saleSum(r)-gotOf(r))):0;
+const owesNow=r=>leftOf(r)>0;
+const isLate=r=>!!r.due&&r.due<key(Date.now())&&owesNow(r);
+const nameOf=v=>String(v||'').trim().replace(/\s+/g,' ')||'بدون اسم';
+// «احمد» و«أحمد» شخص واحد
+const same=n=>n.replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+// تجهيز السجلات: يستبعد ما ليس له تاريخ صحيح ويخبرك بعدده
+let bad=0,loaded=false;
+function setRows(list){
+  const all=list.filter(r=>r&&typeof r==='object');
+  rows=all.filter(r=>r.date&&!isNaN(new Date(r.date))).map(r=>({...r,date:new Date(r.date).toISOString(),type:r.type==='buy'||r.type==='paid'?r.type:'sale'}));
+  bad=all.length-rows.length;loaded=true;
+}
+
+// تكلفة كل عملية بيع بمتوسط سعر شراء المخزون الموجود وقتها
+function saleCosts(){
+  const out=new Map(),days={};
+  let tp=0,tc=0;
+  rows.forEach(r=>{
+    if(r.type!=='buy'&&r.type!=='sale')return;
+    const g=days[key(r.date)]||(days[key(r.date)]={buy:[],sale:[]});g[r.type].push(r);
+    if(r.type==='buy'&&Number(r.cost)){tp+=pieces(r);tc+=Number(r.cost)}
+  });
+  let have=0,avg=tp?tc/tp:0;
+  Object.keys(days).sort().forEach(k=>{
+    days[k].buy.forEach(r=>{
+      const p=pieces(r);if(!p)return;
+      const c=Number(r.cost)||p*avg,old=Math.max(have,0);
+      avg=(old*avg+c)/(old+p);have+=p;
+    });
+    days[k].sale.forEach(r=>{const q=Number(r.qty)||0;out.set(r,q*avg);have-=q});
+  });
+  return out;
+}
+function period(from,to,costs){
+  const p={sales:0,cash:0,debt:0,cap:0,net:0},inside=k=>k&&k>=from&&k<=to;
+  rows.forEach(r=>{
+    receipts(r).forEach(x=>{if(inside(x.k))p.cash+=x.amount});
+    if(!inside(key(r.date)))return;
+    if(r.type==='buy')p.cap+=Number(r.cost)||0;
+    if(r.type==='sale'){const s=saleSum(r);p.sales+=s;p.net+=s-(costs.get(r)||0);p.debt+=leftOf(r)}
+  });
+  return p;
+}
+function remind(name,g){
+  const t=`السلام عليكم ${name==='بدون اسم'?'':name}\nتذكير بالمبلغ المتبقي عليك: ${money(g.sum)}`+(g.due?`\nموعد السداد: ${day(g.due+'T12:00')}`:'')+'\nوشكرًا لك.';
+  location.href='https://wa.me/?text='+encodeURIComponent(t);
+}
+function renderGeneral(now,costs){
+  ['periods','debtors','suppliers'].forEach(id=>$(id).textContent='');
+  const back=n=>{const d=new Date(now+'T12:00');d.setDate(d.getDate()-n);return key(d)};
+  const first=new Date(now.slice(0,7)+'-01T12:00'),prevEnd=new Date(first);prevEnd.setDate(0);
+  const pe=key(prevEnd),mon=k=>new Date(k+'T12:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{month:'numeric',year:'numeric'});
+  [['آخر 7 أيام',back(6),now],['شهر '+mon(now),now.slice(0,7)+'-01',now.slice(0,7)+'-31'],['شهر '+mon(pe),pe.slice(0,7)+'-01',pe]].forEach(([label,a,b])=>{
+    const p=period(a,b,costs),tr=$('periods').insertRow();
+    cell(tr,label);cell(tr,money(p.sales));cell(tr,money(p.cash));cell(tr,money(p.debt),p.debt?'debt':'');cell(tr,money(p.cap));
+    cell(tr,(p.net<0?'خسارة ':'')+money(Math.abs(p.net)),p.net<0?'debt':p.net>0?'ok':'');
+  });
+
+  const people=new Map();
+  rows.filter(owesNow).forEach(r=>{
+    const n=nameOf(r.buyer),id=same(n),g=people.get(id)||{name:n,sum:0,late:0,due:''},s=leftOf(r);
+    g.sum+=s;if(isLate(r))g.late+=s;if(r.due&&(!g.due||r.due<g.due))g.due=r.due;people.set(id,g);
+  });
+  [...people].sort((a,b)=>b[1].late-a[1].late||b[1].sum-a[1].sum).forEach(([,g])=>{
+    const n=g.name,tr=$('debtors').insertRow();if(g.late)tr.className='late';
+    cell(tr,n);cell(tr,money(g.sum),'debt');cell(tr,g.late?money(g.late):'—',g.late?'debt':'');cell(tr,g.due?day(g.due+'T12:00'):'—');
+    const b=document.createElement('button');b.type='button';b.className='mini';b.textContent='واتساب';b.onclick=()=>remind(n,g);cell(tr,'').append(b);
+  });
+  $('debtorCount').textContent=people.size;
+  if(!people.size)emptyRow($('debtors'),5,'لا توجد ديون على الزبائن.');
+
+  const sup=new Map();let noCost=0;
+  rows.forEach(r=>{
+    if(r.type!=='buy'&&r.type!=='paid')return;
+    const n=nameOf(r.supplier),id=same(n),g=sup.get(id)||{name:n,buy:0,paid:0};
+    if(r.type==='buy'&&!n0(r.cost))noCost++;
+    if(r.type==='buy')g.buy+=Number(r.cost)||0;else g.paid+=Number(r.amount)||0;sup.set(id,g);
+  });
+  [...sup].sort((a,b)=>(b[1].buy-b[1].paid)-(a[1].buy-a[1].paid)).forEach(([,g])=>{
+    const n=g.name,left=r2(g.buy-g.paid),tr=$('suppliers').insertRow();
+    cell(tr,n);cell(tr,money(g.buy));cell(tr,money(g.paid));cell(tr,left<0?'زيادة لك '+money(-left):money(left),left>0?'debt':'ok');
+  });
+  $('supCount').textContent=sup.size;
+  $('supNote').textContent='الباقي للمورد = كل المشتريات منه − كل ما سُجّل في سداد المورد.'+(noCost?` تنبيه: ${noCost} من المشتريات بدون رأس مال، ما دخلت في حساب المورد، وتكلفتها في المكسب محسوبة بمتوسط السعر.`:'');
+  if(!sup.size)emptyRow($('suppliers'),4,'لا توجد مشتريات مسجلة.');
+}
+
 function render(){
+  const costs=saleCosts();
   $('sales').textContent='';$('buys').textContent='';$('paids').textContent='';
   const now=cur(),d={total:0,cash:0,debt:0,cap:0,free:0,paid:0};
   let buyCnt=0,paidCnt=0,saleCnt=0;
-  let boughtPieces=0,soldPieces=0,allUnpaidDebt=0,allSales=0,allCap=0;
+  let boughtPieces=0,soldPieces=0,allUnpaidDebt=0,totalNet=0,dayCost=0,dayCollected=0,undated=0;
 
   rows.forEach(r=>{
     if(r.type==='buy'){
-      boughtPieces+=(Number(r.cartons)||0)*8;
-      allCap+=Number(r.cost)||0;
+      boughtPieces+=pieces(r);
     }
     if(r.type==='sale'){
       soldPieces+=Number(r.qty)||0;
-      const s=r.pay==='free'?0:(r.total||(r.qty*r.price)||0);
-      allSales+=s;
-      if(r.pay==='debt'&&!r.paid)allUnpaidDebt+=s;
+      const s=saleSum(r);
+      totalNet+=s-(costs.get(r)||0);
+      receipts(r).forEach(x=>{if(x.k!==now)return;d.cash+=x.amount;if(x.undated)undated+=x.amount;else if(x.debt)dayCollected+=x.amount});
+      allUnpaidDebt+=leftOf(r);
     }
   });
   const remPieces=boughtPieces-soldPieces;
-  $('stockSummary').textContent=`المخزون المتبقي: ${money(remPieces)} حبة (${money(remPieces/8)} قرف)`;
+  $('stockSummary').textContent=`المخزون المتبقي: ${money(remPieces)} حبة`+(remPieces<0?' · بالسالب، راجع الإدخالات':remPieces<LOW_STOCK?' · المخزون قليل':'');
+  $('stockSummary').classList.toggle('low',remPieces<LOW_STOCK);
+  $('cashHint').textContent=[dayCollected&&`منها ${money(dayCollected)} سداد ديون`,undated&&`منها ${money(undated)} دين بلا تاريخ سداد`].filter(Boolean).join(' · ')||'المحصّل فعلياً';
   $('allDebtHint').textContent=`إجمالي الديون: ${money(allUnpaidDebt)}`;
 
-  const totalNet=allSales-allCap;
   $('allNetLabel').textContent=totalNet<0?'مجموع الخسائر كلها':'مجموع المكاسب كلها';
   $('allNet').textContent=(totalNet<0?'-':'')+money(Math.abs(totalNet));
   $('allNet').className=totalNet<0?'debt':totalNet>0?'ok':'';
   $('allNetCard').classList.toggle('debt-card',totalNet<0);
 
   $('date').value=now;$('dayTitle').textContent=day(now+'T12:00');
-  const owing=new Set(rows.filter(r=>r.pay==='debt'&&!r.paid).map(r=>key(r.date)));
+  const owing=new Set(rows.filter(owesNow).map(r=>key(r.date)));
   $('days').replaceChildren(
     new Option('الأيام المسجلة',''),
-    ...[...new Set(rows.map(r=>key(r.date)))].sort().reverse().map(k=>new Option(day(k+'T12:00')+(owing.has(k)?' (فيه دين)':''),k))
+    ...[...new Set(rows.flatMap(r=>[key(r.date),...receipts(r).map(x=>x.k)]))].sort().reverse().map(k=>new Option(day(k+'T12:00')+(owing.has(k)?' (فيه دين)':''),k))
   );
 
   [...rows].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
     if(key(r.date)!==now)return;
     if(r.type==='paid'){
-      paidCnt++;d.paid+=r.amount||0;
+      paidCnt++;d.paid+=n0(r.amount);
       const tr=$('paids').insertRow();
-      [day(r.date),r.supplier||'—',money(r.amount||0)].forEach(v=>cell(tr,v));
+      [day(r.date),r.supplier||'—',money(n0(r.amount))].forEach(v=>cell(tr,v));
       return;
     }
     if(r.type==='buy'){
-      buyCnt++;d.cap+=r.cost||0;
+      buyCnt++;d.cap+=n0(r.cost);
       const tr=$('buys').insertRow();
-      [day(r.date),r.supplier||'—',r.unit==='piece'?'—':money(r.cartons||0),money((r.cartons||0)*8),r.cost?money(r.cost):'—'].forEach(v=>cell(tr,v));
+      [day(r.date),r.supplier||'—',money(pieces(r)),n0(r.cost)?money(n0(r.cost)):'—'].forEach(v=>cell(tr,v));
       return;
     }
     saleCnt++;
-    const gift=r.pay==='free',sum=gift?0:(r.total||(r.qty*r.price)||0),owes=r.pay==='debt'&&!r.paid;
-    d.total+=sum;if(gift)d.free+=r.qty||0;owes?d.debt+=sum:d.cash+=sum;
-    const tr=$('sales').insertRow();
-    [day(r.date),r.buyer||'—',r.qty,r.price?money(r.price):'—',money(sum)].forEach(v=>cell(tr,v));
+    const gift=r.pay==='free',sum=saleSum(r),rest=leftOf(r),owes=rest>0,part=owes?gotOf(r):0,late=isLate(r),pk=receipts(r).filter(x=>!x.undated).map(x=>x.k).sort().pop();
+    d.total+=sum;dayCost+=costs.get(r)||0;if(gift)d.free+=Number(r.qty)||0;d.debt+=rest;
+    const tr=$('sales').insertRow();if(late)tr.className='late';
+    [day(r.date),r.buyer||'—',r.qty,r.price?money(n0(r.price)):'—',money(sum)].forEach(v=>cell(tr,v));
     const tdPay=cell(tr,'');
     const sp=document.createElement('span');
-    if(owes){sp.className='tag tag-debt';sp.textContent='دين'+(r.due?' · '+day(r.due+'T12:00'):'')}
-    else if(r.pay==='debt'){sp.className='tag tag-cash';sp.textContent='دين مسدد'}
+    if(owes){sp.className='tag '+(late?'tag-late':'tag-debt');sp.textContent=(late?'دين متأخر':'دين')+(part?` · دفع ${money(part)} وباقي ${money(rest)}`:'')+(r.due?' · يسدد '+day(r.due+'T12:00'):'')}
+    else if(r.pay==='debt'){sp.className='tag tag-cash';sp.textContent='دين مسدد'+(pk?' · '+day(pk+'T12:00'):'')}
     else if(gift){sp.className='tag tag-free';sp.textContent='تخزينه'}
     else{sp.className='tag tag-cash';sp.textContent='كاش'}
     tdPay.append(sp);
   });
 
-  if(!buyCnt)emptyRow($('buys'),5,'لا توجد مشتريات مسجلة في هذا اليوم.');
+  if(!buyCnt)emptyRow($('buys'),4,'لا توجد مشتريات مسجلة في هذا اليوم.');
   if(!paidCnt)emptyRow($('paids'),3,'لا توجد دفعات سداد في هذا اليوم.');
   if(!saleCnt)emptyRow($('sales'),6,'لا توجد مبيعات مسجلة في هذا اليوم.');
 
   $('buyCount').textContent=buyCnt;$('paidCount').textContent=paidCnt;$('saleCount').textContent=saleCnt;
 
-  const net=d.total-d.cap;
+  const net=d.total-dayCost;
   $('netLabel').textContent=net>0?'مكسب اليوم':net<0?'خسارة اليوم':'المكسب أو الخسارة';
   $('dNet').textContent=money(Math.abs(net));
   $('dNet').className=net<0?'debt':net>0?'ok':'';
@@ -304,7 +452,12 @@ function render(){
   $('dPaid').textContent=money(d.paid);$('dFree').textContent=money(d.free)+' حبة';
   $('dTotal').textContent=money(d.total);$('dCash').textContent=money(d.cash);
   $('dDebt').textContent=money(d.debt);$('dCap').textContent=money(d.cap);
+  renderGeneral(now,costs);
+  if(!loaded){document.querySelectorAll('.stat b').forEach(b=>b.textContent='–');$('stockSummary').textContent='المخزون المتبقي: –'}
 }
+// إذا بقيت الصفحة مفتوحة بعد منتصف الليل تنتقل لليوم الجديد
+let today=key(Date.now());
+setInterval(()=>{const t=key(Date.now());if(t!==today){today=t;render()}},60000);
 
 function go(k){const t=key(Date.now());sel=k&&k!==t?k:null;render()}
 function step(n){const d=new Date(cur()+'T12:00');d.setDate(d.getDate()+n);go(key(d))}
@@ -316,19 +469,23 @@ function setConn(ok,label){
   $('connDot').style.background=ok?'#7ef2c4':'#f29b6e';
 }
 
+const stamp=t=>new Date(t).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
+function savedAt(){let t=0;try{t=Number(localStorage.getItem('aqraf_view_time'))}catch(e){}return t?'آخر تحديث: '+stamp(t):'وقت آخر تحديث غير معروف'}
+// نسخة العرض لها مفتاح خاص حتى لا تمسح سجلات صفحة التسجيل المحفوظة على الجهاز
+function loadSaved(){try{const v=JSON.parse(localStorage.getItem('aqraf_view'));if(Array.isArray(v))setRows(v)}catch(e){}}
+const badNote=()=>bad?`تنبيه: ${bad} سجل بدون تاريخ صحيح، ما دخل في الحساب.`:'';
 function local(note){
-  const KEY='aqraf';
-  try{rows=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
-  setConn(false,'محلي');
-  render();if(note)say(note);else say('');
+  loadSaved();
+  setConn(false,loaded?'نسخة محفوظة':'غير متصل');
+  render();say(note+' '+(loaded?savedAt()+' '+badNote():'لا توجد نسخة محفوظة على هذا الجهاز.'));
 }
 
 $('print').onclick=()=>print();
 $('png').onclick=async()=>{
   await document.fonts.ready;
   const W=1000,M=32,R=44;
-  const stats=[...document.querySelectorAll('.stats .stat')].map(d=>[d.querySelector('small').textContent,d.querySelector('b').textContent]);
-  const tables=[['المشتريات','buys',[1.2,1.8,1,1,1]],['سداد المورد','paids',[1.2,1.8,1]],['المبيعات','sales',[1.1,1.3,.7,.7,.9,1.9]]].map(([name,id,w])=>{
+  const stats=(statsOn()?[...document.querySelectorAll('.stats .stat')]:[]).map(d=>[d.querySelector('small').textContent,d.querySelector('b').textContent]);
+  const tables=[['المشتريات','buys',[1.2,1.8,1,1]],['سداد المورد','paids',[1.2,1.8,1]],['المبيعات','sales',[1.2,1.1,.5,.5,.7,2.6]]].map(([name,id,w])=>{
     const t=$(id).parentNode;
     const read=tr=>[...tr.cells].map(c=>c.textContent);
     const bodyRows=[...$(id).rows].filter(tr=>!tr.querySelector('.empty')).map(read);
@@ -358,15 +515,16 @@ $('png').onclick=async()=>{
     [t.head,...t.rows].forEach((row,n)=>{
       box(M,y,W-2*M,R,n===0?'#d6e8e0':n%2?'#fff':'#f6f9f8');
       let right=W-M;
-      row.forEach((v,i)=>{const w=(W-2*M)*t.w[i]/sum;text(v,right-10,y+R/2,17,v.startsWith('دين')?'#b5471c':'#12251d',w-16,n===0);right-=w});
+      row.forEach((v,i)=>{const w=(W-2*M)*t.w[i]/sum;text(v,right-10,y+R/2,17,v.startsWith('دين')&&!v.startsWith('دين مسدد')?'#b5471c':'#12251d',w-16,n===0);right-=w});
       y+=R;
     });
   });
   c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='daftar-alaqraf.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 };
 $('share').onclick=async()=>{
-  const lines=['دفتر الحسابات',day(cur()+'T12:00'),$('stockSummary').textContent,''];
-  document.querySelectorAll('.stats .stat').forEach(d=>lines.push(d.querySelector('small').textContent+': '+d.querySelector('b').textContent));
+  const lines=['دفتر الحسابات',day(cur()+'T12:00'),''];
+  if(statsOn())lines.push($('stockSummary').textContent);
+  if(statsOn())document.querySelectorAll('.stats .stat').forEach(d=>lines.push(d.querySelector('small').textContent+': '+d.querySelector('b').textContent));
   [['المشتريات','buys'],['سداد المورد','paids'],['المبيعات','sales']].forEach(([name,id])=>{
     const body=$(id),head=[...body.parentNode.tHead.rows[0].cells].map(c=>c.textContent);
     lines.push('','== '+name+' ==');
@@ -381,19 +539,28 @@ $('share').onclick=async()=>{
 };
 
 const API_KEY='AIzaSyCVMrpeisKpPiZvHbIjzaFSFJDc_FTx4sI';
+const LINKED='مرتبط بقاعدة بيانات أبو نايف';
 function cloud(){
-  if(API_KEY.startsWith('PASTE')||!window.firebase){return local('الحفظ على هذا الجهاز فقط.')}
+  if(API_KEY.startsWith('PASTE')||!window.firebase?.database){return local('ما تحمّلت مكتبة Firebase. افتح الملف في Chrome أو Safari مع إنترنت.')}
   firebase.initializeApp({apiKey:API_KEY,authDomain:'alnoaif.firebaseapp.com',projectId:'alnoaif',databaseURL:'https://alnoaif-default-rtdb.firebaseio.com'});
   const ref=firebase.database().ref('hisabat2027');
-  const fail=()=>local('تعذر قراءة البيانات من Firebase، عرض النسخة المحلية.');
+  const fail=e=>{got=false;failed=true;local(/permission.denied/i.test(e?.code||e?.message||'')?'Firebase رفض القراءة: قواعد قاعدة البيانات (Rules) ما تسمح.':'تعذرت القراءة من Firebase.')};
+  loadSaved();if(rows.length)render();
   say('جاري التحميل…');
+  let got=false,was=false,failed=false;
+  setTimeout(()=>{if(!got&&!failed)local('لم يصل الاتصال بعد، تشاهد نسخة محفوظة.')},8000);
+  firebase.database().ref('.info/connected').on('value',s=>{
+    if(s.val()){was=true;if(got){setConn(true,LINKED);say(badNote())}}
+    else if(was){setConn(false,'انقطع الاتصال');say('انقطع الاتصال. '+savedAt())}
+  });
   ref.on('value',snap=>{
     const val=snap.val();
-    rows=val?Object.values(val):[];
-    try{localStorage.setItem('aqraf',JSON.stringify(rows))}catch(e){}
-    setConn(true,'مرتبط بقاعدة بيانات أبو نايف');
-    say('');
+    got=true;
+    setRows(Object.values(val||{}));
+    try{localStorage.setItem('aqraf_view',JSON.stringify(Object.values(val||{})));localStorage.setItem('aqraf_view_time',Date.now())}catch(e){}
+    setConn(true,LINKED+' · '+new Date().toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit'}));
     render();
+    say(badNote());
   },fail);
 }
 cloud();
@@ -401,3 +568,4 @@ cloud();
 
 </body>
 </html>
+ 
