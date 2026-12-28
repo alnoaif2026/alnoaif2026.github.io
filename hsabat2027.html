@@ -182,8 +182,8 @@ body{min-width:0}
     <div class="stat"><small>رأس مال اليوم</small><b id="dCap">–</b><div class="hint">مشتريات اليوم</div></div>
     <div class="stat"><small>سددت للمورد اليوم</small><b id="dPaid">–</b><div class="hint">دفعات المورد</div></div>
     <div class="stat"><small>تخازين اليوم</small><b id="dFree">–</b><div class="hint">مجاني / بلاش</div></div>
-    <div class="stat" id="netCard"><small id="netLabel">المكسب أو الخسارة</small><b id="dNet">–</b><div class="hint">المبيعات − تكلفة المباع</div></div>
-    <div class="stat" id="allNetCard"><small id="allNetLabel">مجموع المكاسب كلها</small><b id="allNet">–</b><div class="hint">كل المبيعات − تكلفة المباع</div></div>
+    <div class="stat" id="netCard"><small id="netLabel">المكسب أو الخسارة</small><b id="dNet">–</b><div class="hint">مبيعات اليوم − رأس مال اليوم</div></div>
+    <div class="stat" id="allNetCard"><small id="allNetLabel">مجموع المكاسب كلها</small><b id="allNet">–</b><div class="hint">كل المبيعات − كل المشتريات</div></div>
   </div>
 
   <p id="msg" role="status">جاري التحميل…</p>
@@ -298,47 +298,29 @@ function setRows(list){
   bad=all.length-rows.length;loaded=true;
 }
 
-// تكلفة كل عملية بيع بمتوسط سعر شراء المخزون الموجود وقتها
-function saleCosts(){
-  const out=new Map(),days={};
-  let tp=0,tc=0;
-  rows.forEach(r=>{
-    if(r.type!=='buy'&&r.type!=='sale')return;
-    const g=days[key(r.date)]||(days[key(r.date)]={buy:[],sale:[]});g[r.type].push(r);
-    if(r.type==='buy'&&Number(r.cost)){tp+=pieces(r);tc+=Number(r.cost)}
-  });
-  let have=0,avg=tp?tc/tp:0;
-  Object.keys(days).sort().forEach(k=>{
-    days[k].buy.forEach(r=>{
-      const p=pieces(r);if(!p)return;
-      const c=Number(r.cost)||p*avg,old=Math.max(have,0);
-      avg=(old*avg+c)/(old+p);have+=p;
-    });
-    days[k].sale.forEach(r=>{const q=Number(r.qty)||0;out.set(r,q*avg);have-=q});
-  });
-  return out;
-}
-function period(from,to,costs){
+// المكسب = المبيعات − رأس المال (المشتريات) لنفس الفترة
+function period(from,to){
   const p={sales:0,cash:0,debt:0,cap:0,net:0},inside=k=>k&&k>=from&&k<=to;
   rows.forEach(r=>{
     receipts(r).forEach(x=>{if(inside(x.k))p.cash+=x.amount});
     if(!inside(key(r.date)))return;
     if(r.type==='buy')p.cap+=Number(r.cost)||0;
-    if(r.type==='sale'){const s=saleSum(r);p.sales+=s;p.net+=s-(costs.get(r)||0);p.debt+=leftOf(r)}
+    if(r.type==='sale'){const s=saleSum(r);p.sales+=s;p.debt+=leftOf(r)}
   });
+  p.net=r2(p.sales-p.cap);
   return p;
 }
 function remind(name,g){
   const t=`السلام عليكم ${name==='بدون اسم'?'':name}\nتذكير بالمبلغ المتبقي عليك: ${money(g.sum)}`+(g.due?`\nموعد السداد: ${day(g.due+'T12:00')}`:'')+'\nوشكرًا لك.';
   location.href='https://wa.me/?text='+encodeURIComponent(t);
 }
-function renderGeneral(now,costs){
+function renderGeneral(now){
   ['periods','debtors','suppliers'].forEach(id=>$(id).textContent='');
   const back=n=>{const d=new Date(now+'T12:00');d.setDate(d.getDate()-n);return key(d)};
   const first=new Date(now.slice(0,7)+'-01T12:00'),prevEnd=new Date(first);prevEnd.setDate(0);
   const pe=key(prevEnd),mon=k=>new Date(k+'T12:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{month:'numeric',year:'numeric'});
   [['آخر 7 أيام',back(6),now],['شهر '+mon(now),now.slice(0,7)+'-01',now.slice(0,7)+'-31'],['شهر '+mon(pe),pe.slice(0,7)+'-01',pe]].forEach(([label,a,b])=>{
-    const p=period(a,b,costs),tr=$('periods').insertRow();
+    const p=period(a,b),tr=$('periods').insertRow();
     cell(tr,label);cell(tr,money(p.sales));cell(tr,money(p.cash));cell(tr,money(p.debt),p.debt?'debt':'');cell(tr,money(p.cap));
     cell(tr,(p.net<0?'خسارة ':'')+money(Math.abs(p.net)),p.net<0?'debt':p.net>0?'ok':'');
   });
@@ -368,29 +350,29 @@ function renderGeneral(now,costs){
     cell(tr,n);cell(tr,money(g.buy));cell(tr,money(g.paid));cell(tr,left<0?'زيادة لك '+money(-left):money(left),left>0?'debt':'ok');
   });
   $('supCount').textContent=sup.size;
-  $('supNote').textContent='الباقي للمورد = كل المشتريات منه − كل ما سُجّل في سداد المورد.'+(noCost?` تنبيه: ${noCost} من المشتريات بدون رأس مال، ما دخلت في حساب المورد، وتكلفتها في المكسب محسوبة بمتوسط السعر.`:'');
+  $('supNote').textContent='الباقي للمورد = كل المشتريات منه − كل ما سُجّل في سداد المورد.'+(noCost?` تنبيه: ${noCost} من المشتريات بدون رأس مال، ما دخلت في حساب المورد ولا في المكسب.`:'');
   if(!sup.size)emptyRow($('suppliers'),4,'لا توجد مشتريات مسجلة.');
 }
 
 function render(){
-  const costs=saleCosts();
   $('sales').textContent='';$('buys').textContent='';$('paids').textContent='';
   const now=cur(),d={total:0,cash:0,debt:0,cap:0,free:0,paid:0};
   let buyCnt=0,paidCnt=0,saleCnt=0;
-  let boughtPieces=0,soldPieces=0,allUnpaidDebt=0,totalNet=0,dayCost=0,dayCollected=0,undated=0;
+  let boughtPieces=0,soldPieces=0,allUnpaidDebt=0,totalNet=0,dayCollected=0,undated=0;
 
   rows.forEach(r=>{
     if(r.type==='buy'){
-      boughtPieces+=pieces(r);
+      boughtPieces+=pieces(r);totalNet-=n0(r.cost);
     }
     if(r.type==='sale'){
       soldPieces+=Number(r.qty)||0;
       const s=saleSum(r);
-      totalNet+=s-(costs.get(r)||0);
+      totalNet+=s;
       receipts(r).forEach(x=>{if(x.k!==now)return;d.cash+=x.amount;if(x.undated)undated+=x.amount;else if(x.debt)dayCollected+=x.amount});
       allUnpaidDebt+=leftOf(r);
     }
   });
+  totalNet=r2(totalNet);
   const remPieces=boughtPieces-soldPieces;
   $('stockSummary').textContent=`المخزون المتبقي: ${money(remPieces)} حبة`+(remPieces<0?' · بالسالب، راجع الإدخالات':remPieces<LOW_STOCK?' · المخزون قليل':'');
   $('stockSummary').classList.toggle('low',remPieces<LOW_STOCK);
@@ -425,7 +407,7 @@ function render(){
     }
     saleCnt++;
     const gift=r.pay==='free',sum=saleSum(r),rest=leftOf(r),owes=rest>0,part=owes?gotOf(r):0,late=isLate(r),pk=receipts(r).filter(x=>!x.undated).map(x=>x.k).sort().pop();
-    d.total+=sum;dayCost+=costs.get(r)||0;if(gift)d.free+=Number(r.qty)||0;d.debt+=rest;
+    d.total+=sum;if(gift)d.free+=Number(r.qty)||0;d.debt+=rest;
     const tr=$('sales').insertRow();if(late)tr.className='late';
     [day(r.date),r.buyer||'—',r.qty,r.price?money(n0(r.price)):'—',money(sum)].forEach(v=>cell(tr,v));
     const tdPay=cell(tr,'');
@@ -443,7 +425,7 @@ function render(){
 
   $('buyCount').textContent=buyCnt;$('paidCount').textContent=paidCnt;$('saleCount').textContent=saleCnt;
 
-  const net=d.total-dayCost;
+  const net=r2(d.total-d.cap);
   $('netLabel').textContent=net>0?'مكسب اليوم':net<0?'خسارة اليوم':'المكسب أو الخسارة';
   $('dNet').textContent=money(Math.abs(net));
   $('dNet').className=net<0?'debt':net>0?'ok':'';
@@ -452,7 +434,7 @@ function render(){
   $('dPaid').textContent=money(d.paid);$('dFree').textContent=money(d.free)+' حبة';
   $('dTotal').textContent=money(d.total);$('dCash').textContent=money(d.cash);
   $('dDebt').textContent=money(d.debt);$('dCap').textContent=money(d.cap);
-  renderGeneral(now,costs);
+  renderGeneral(now);
   if(!loaded){document.querySelectorAll('.stat b').forEach(b=>b.textContent='–');$('stockSummary').textContent='المخزون المتبقي: –'}
 }
 // إذا بقيت الصفحة مفتوحة بعد منتصف الليل تنتقل لليوم الجديد
