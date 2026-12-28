@@ -36,6 +36,7 @@ table{border-collapse:collapse;width:100%;font-size:17px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right}
 th{color:var(--mut)}td button{padding:4px 10px;font-size:16px}td:last-child{white-space:nowrap}
 .debt{color:var(--debt);font-weight:700}
+#net{margin:0 0 12px;padding:8px 14px;border-radius:8px;border:1px solid currentColor;color:var(--debt);font-weight:700}#net.ok{color:var(--acc)}
 #msg{color:var(--debt);min-height:1.5em;margin:6px 0}
 .out{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.out button{flex:1}
 
@@ -49,12 +50,13 @@ th{color:var(--mut)}td button{padding:4px 10px;font-size:16px}td:last-child{whit
 }
 .name-field .add-new:hover{background:var(--acc);color:var(--on)}
 
-@media print{body{min-width:0}.two{display:block}:root,:root[data-theme]{--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#999;--debt:#000;color-scheme:light}#theme,.day,.tabs,.form,.out,#msg,td button,th:last-child,td:last-child{display:none!important}.scroll{overflow:visible}table{white-space:normal;font-size:12px}}
+@media print{body{min-width:0}.two{display:block}:root,:root[data-theme]{--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#999;--debt:#000;color-scheme:light}#theme,#net,.day,.tabs,.form,.out,#msg,td button,th:last-child,td:last-child{display:none!important}.scroll{overflow:visible}table{white-space:normal;font-size:12px}}
 </style>
 </head>
 <body>
 <main>
 <div class="head"><h1>دفتر الحسابات</h1><button id="theme"></button></div>
+<p id="net" role="status"></p>
 
 <div class="day"><button id="prev">اليوم السابق</button><input type="date" id="date" aria-label="اختر اليوم"><button id="next">اليوم التالي</button>
 <select id="days" aria-label="الأيام المسجلة"></select></div>
@@ -182,7 +184,17 @@ document.querySelectorAll('.add-new').forEach(b=>{
 function cell(tr,text,cls){const td=tr.insertCell();td.textContent=text;if(cls)td.className=cls;return td}
 function btn(td,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=()=>fn(b);td.append(b,' ')}
 function del(td,r){btn(td,'حذف',b=>{if(b.dataset.sure)run(store.del(r.id));else{b.dataset.sure=1;b.textContent='متأكد؟'}})}
-async function run(p){try{await p;say('');return true}catch(e){say('ما انحفظ، حاول مرة ثانية.');return false}}
+// حالة الاتصال بـ Firebase تظهر دائمًا أعلى الصفحة
+function net(t,ok){$('net').textContent=t;$('net').className=ok?'ok':''}
+const why=e=>{const c=String(e?.code||e?.message||e);return /permission.denied/i.test(c)?'Firebase رفض: قواعد قاعدة البيانات (Rules) ما تسمح':c};
+async function run(p){
+  try{
+    const late=await Promise.race([p.then(()=>false),new Promise(ok=>setTimeout(ok,8000,true))]);
+    if(late)p.catch(e=>say('ما انحفظ. '+why(e)));
+    say(late?'ما وصل لـ Firebase للحين. لا تقفل الصفحة ولا تسجله مرة ثانية، ينرفع إذا رجع الاتصال.':'');
+    return true;
+  }catch(e){say('ما انحفظ. '+why(e));return false}
+}
 
 function render(){
   $('sales').textContent='';$('buys').textContent='';$('paids').textContent='';
@@ -236,7 +248,7 @@ function local(){
   try{rows=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
   const save=next=>{localStorage.setItem(KEY,JSON.stringify(next));rows=next;render()};
   store={put:async r=>save([...rows.filter(x=>x.id!==r.id),r]),del:async id=>save(rows.filter(x=>x.id!==id))};
-  ready();render();say('الحفظ على هذا الجهاز فقط.');
+  ready();render();
 }
 
 function go(k){const t=key(Date.now());sel=k&&k!==t?k:null;reset();render()}
@@ -350,10 +362,21 @@ $('share').onclick=async()=>{
 // حط هنا مفتاح الويب من إعدادات المشروع
 const API_KEY='AIzaSyCVMrpeisKpPiZvHbIjzaFSFJDc_FTx4sI';
 function cloud(){
-  if(API_KEY.startsWith('PASTE')||!window.firebase){local();return say(window.firebase?'Firebase ما تفعّل: حط المفتاح في الملف. الحفظ على هذا الجهاز فقط.':'ما وصلنا لـ Firebase. الحفظ على هذا الجهاز فقط.')}
+  if(API_KEY.startsWith('PASTE')||!window.firebase?.database){
+    local();
+    return net(API_KEY.startsWith('PASTE')?'❌ غير متصل بـ بقاعدة بيانات أبو نايف: حط المفتاح في الملف. الحفظ على هذا الجهاز فقط.':'❌ غير متصل بـ Firebase: ما تحمّلت مكتبته. افتح الملف في متصفح Chrome أو Safari مع إنترنت. الحفظ على هذا الجهاز فقط.');
+  }
   firebase.initializeApp({apiKey:API_KEY,authDomain:'alnoaif.firebaseapp.com',projectId:'alnoaif',databaseURL:'https://alnoaif-default-rtdb.firebaseio.com'});
   const ref=firebase.database().ref('hisabat2027');
-  const fail=()=>say('ما قدرنا نقرا البيانات، تأكد من قواعد Firebase.');
+  let denied=false,seen=false;
+  const fail=e=>{denied=true;net('❌ ما نقدر نقرا البيانات. '+why(e));say('')};
+  net('⏳ جاري الاتصال بـ قاعدة بيانان أبو نايف …');
+  setTimeout(()=>{if(!seen&&!denied)net('❌ ما اتصلنا بـ Firebase. تأكد من الإنترنت ومن رابط قاعدة البيانات.')},10000);
+  firebase.database().ref('.info/connected').on('value',x=>{
+    if(denied)return;
+    if(x.val()){seen=true;net('✅ متصل بـ قاعدة بيانات أبو نايف',true)}
+    else if(seen)net('⚠️ انقطع الاتصال بـ Firebase. لا تقفل الصفحة لين يرجع.');
+  });
   store={put:x=>ref.child(x.id).set(JSON.parse(JSON.stringify(x))),del:id=>ref.child(id).remove()};
   say('جاري التحميل…');
   ref.on('value',snap=>{rows=Object.values(snap.val()||{});ready();render()},fail);
@@ -361,4 +384,4 @@ function cloud(){
 cloud();
 </script>
 </body>
-</html>
+</html> 
