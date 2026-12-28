@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=1024, viewport-fit=cover">
+<script>try{const t=localStorage.getItem("aqraf_theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>دفتر الحسابات</title>
 <meta name="claude:search" content="دفتر حسابات عربي بالحبة. تسجل فيه المشتريات من المورد والمبيعات بالحبة، كاش أو دين مع موعد السداد. يعرض المخزون والديون ورأس المال في جداول.">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
@@ -14,6 +15,7 @@
 *{box-sizing:inherit}
 body{margin:0;background:var(--bg);color:var(--ink);min-width:1000px;font:18px/1.5 Tajawal,Tahoma,sans-serif}
 main{max-width:1280px;margin:auto;padding:24px}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.head h1{margin:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.two>div{min-width:0}
 h1{font-size:34px;margin:0 0 12px}h2{font-size:23px;margin:22px 0 8px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -47,12 +49,12 @@ th{color:var(--mut)}td button{padding:4px 10px;font-size:16px}td:last-child{whit
 }
 .name-field .add-new:hover{background:var(--acc);color:var(--on)}
 
-@media print{body{min-width:0}.two{display:block}:root,:root[data-theme]{--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#999;--debt:#000;color-scheme:light}.day,.tabs,.form,.out,#msg,td button,th:last-child,td:last-child{display:none!important}.scroll{overflow:visible}table{white-space:normal;font-size:12px}}
+@media print{body{min-width:0}.two{display:block}:root,:root[data-theme]{--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#999;--debt:#000;color-scheme:light}#theme,.day,.tabs,.form,.out,#msg,td button,th:last-child,td:last-child{display:none!important}.scroll{overflow:visible}table{white-space:normal;font-size:12px}}
 </style>
 </head>
 <body>
 <main>
-<h1>دفتر الحسابات</h1>
+<div class="head"><h1>دفتر الحسابات</h1><button id="theme"></button></div>
 
 <div class="day"><button id="prev">اليوم السابق</button><input type="date" id="date" aria-label="اختر اليوم"><button id="next">اليوم التالي</button>
 <select id="days" aria-label="الأيام المسجلة"></select></div>
@@ -131,6 +133,10 @@ const cur=()=>sel||key(Date.now());
 const num=v=>/^\s*(نص|نصف|[1١]\/[2٢])\s*$/.test(v)?0.5:Number(v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.').trim());
 // السجلات القديمة محفوظة بالأقراف، نحولها لحبات عند العرض
 const pieces=r=>r.qty??r.cartons*8;
+// الدين: المجموع، والمدفوع من الدفعات، والباقي
+const saleSum=r=>r.pay==='free'?0:r.total||r.qty*r.price;
+const got=r=>(r.payments||[]).reduce((a,p)=>a+p.amount,0);
+const left=r=>r.pay==='debt'&&!r.paid?Math.max(0,Math.round((saleSum(r)-got(r))*100)/100):0;
 const money=n=>(Math.round(n*100)/100).toLocaleString('en');
 const day=s=>new Date(s).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',year:'numeric',month:'numeric',day:'numeric'});
 const say=t=>$('msg').textContent=t;
@@ -182,7 +188,7 @@ function render(){
   $('sales').textContent='';$('buys').textContent='';$('paids').textContent='';
   const now=cur(),d={total:0,cash:0,debt:0,cap:0,free:0,paid:0};
   $('date').value=now;$('dayTitle').textContent=day(now+'T12:00');
-  const owing=new Set(rows.filter(r=>r.pay==='debt'&&!r.paid).map(r=>key(r.date)));
+  const owing=new Set(rows.filter(r=>left(r)>0).map(r=>key(r.date)));
   $('days').replaceChildren(new Option('الأيام المسجلة',''),...[...new Set(rows.map(r=>key(r.date)))].sort().reverse().map(k=>new Option(day(k+'T12:00')+(owing.has(k)?' (فيه دين)':''),k)));
   [...rows].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
     if(r.type==='paid'){
@@ -197,20 +203,30 @@ function render(){
       [day(r.date),r.supplier||'—',pieces(r),r.cost?money(r.cost):'—'].forEach(v=>cell(tr,v));
       const a=cell(tr,'');btn(a,'تعديل',()=>edit(r));del(a,r);return;
     }
-    const gift=r.pay==='free',sum=gift?0:r.total||r.qty*r.price,owes=r.pay==='debt'&&!r.paid;
+    const gift=r.pay==='free',sum=saleSum(r),rest=left(r),owes=rest>0,part=owes?got(r):0;
     if(key(r.date)!==now)return;
-    d.total+=sum;if(gift)d.free+=r.qty;owes?d.debt+=sum:d.cash+=sum;
+    d.total+=sum;if(gift)d.free+=r.qty;d.debt+=rest;d.cash+=sum-rest;
     const tr=$('sales').insertRow();
     [day(r.date),r.buyer||'—',r.qty,r.price?money(r.price):'—',money(sum)].forEach(v=>cell(tr,v));
-    cell(tr,owes?'دين'+(r.due?'، يسدد '+day(r.due+'T12:00'):''):r.pay==='debt'?'دين مسدد':gift?'تخزينه':'كاش',owes?'debt':'');
+    cell(tr,owes?'دين'+(part?'، دفع '+money(part)+' وباقي '+money(rest):'')+(r.due?'، يسدد '+day(r.due+'T12:00'):''):r.pay==='debt'?'دين مسدد':gift?'تخزينه':'كاش',owes?'debt':'');
     const td=cell(tr,'');
-    if(owes)btn(td,'سدّد',()=>run(store.put({...r,paid:true})));
+    if(owes){btn(td,'دفعة',()=>pay(r));btn(td,'سدّد الكل',()=>run(store.put({...r,paid:true})))}
+    if(r.pay==='debt'&&!r.paid&&r.payments?.length)btn(td,'إلغاء آخر دفعة',b=>{if(b.dataset.sure)run(store.put({...r,payments:r.payments.slice(0,-1)}));else{b.dataset.sure=1;b.textContent='متأكد؟'}});
     btn(td,'تعديل',()=>edit(r));del(td,r);
   });
   const net=d.total-d.cap;$('dNet').parentNode.firstChild.textContent=net>0?'مكسب اليوم':net<0?'خسارة اليوم':'المكسب أو الخسارة';$('dNet').textContent=money(Math.abs(net));$('dNet').className=net<0?'debt':'';
   $('dPaid').textContent=money(d.paid);$('dFree').textContent=money(d.free)+' حبة';$('dTotal').textContent=money(d.total);$('dCash').textContent=money(d.cash);$('dDebt').textContent=money(d.debt);$('dCap').textContent=money(d.cap);
 
   fillNames(); // تحديث اقتراحات الأسماء بعد كل رسم
+}
+async function pay(r){
+  const rest=left(r),v=prompt('الباقي على '+(r.buyer||'المشتري')+': '+money(rest)+'\nكم دفع الآن؟');
+  if(v==null)return;
+  const amount=num(v);
+  if(!(amount>0))return say('اكتب مبلغ الدفعة رقم أكبر من صفر.');
+  if(amount>rest)return say('الدفعة أكبر من الباقي ('+money(rest)+').');
+  if(await run(store.put({...r,payments:[...(r.payments||[]),{amount,date:new Date().toISOString()}]})))
+    say(amount===rest?'تم سداد الدين كامل.':'تسجلت الدفعة '+money(amount)+'، والباقي '+money(Math.round((rest-amount)*100)/100)+'.');
 }
 function ready(){$('addSale').disabled=$('addBuy').disabled=$('addPaid').disabled=false;say('')}
 const newRow=o=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:(cur()===key(Date.now())?new Date():new Date(cur()+'T12:00')).toISOString(),...o});
@@ -271,12 +287,18 @@ $('addPaid').onclick=async()=>{
     reset();
   }
 };
+// الوضع الليلي والنهاري
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+const themeName=()=>$('theme').textContent=dark()?'☀️ الوضع النهاري':'🌙 الوضع الليلي';
+$('theme').onclick=()=>{const t=dark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('aqraf_theme',t)}catch(e){}themeName()};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',themeName);
+themeName();
 $('print').onclick=()=>print();
 $('png').onclick=async()=>{
   await document.fonts.ready;
   const W=1000,M=32,R=44;
   const stats=[...document.querySelectorAll('.stats div')].map(d=>[d.firstChild.textContent,d.querySelector('b').textContent]);
-  const tables=[['المشتريات','buys',[1.2,1.8,1,1]],['سداد المورد','paids',[1.2,1.8,1]],['المبيعات','sales',[1.1,1.3,.7,.7,.9,1.9]]].map(([name,id,w])=>{
+  const tables=[['المشتريات','buys',[1.2,1.8,1,1]],['سداد المورد','paids',[1.2,1.8,1]],['المبيعات','sales',[1.2,1.1,.5,.5,.7,2.6]]].map(([name,id,w])=>{
     const t=$(id).parentNode;
     const read=tr=>[...tr.cells].slice(0,-1).map(c=>c.textContent);
     return {name,w,head:read(t.tHead.rows[0]),rows:[...$(id).rows].map(read)};
