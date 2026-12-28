@@ -197,7 +197,7 @@ document.querySelectorAll('.add-new').forEach(b=>{
 function cell(tr,text,cls){const td=tr.insertCell();td.textContent=text;if(cls)td.className=cls;return td}
 function btn(td,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=()=>fn(b);td.append(b,' ')}
 function del(td,r){btn(td,'حذف',b=>{if(b.dataset.sure)run(store.del(r.id));else{b.dataset.sure=1;b.textContent='متأكد؟'}})}
-// حالة الاتصال بـ Firebase تظهر دائمًا أعلى الصفحة
+// حالة الاتصال بـ قاعدة بيانات أبو نايف  تظهر دائمًا أعلى الصفحة
 function net(t,ok){$('net').textContent=t;$('net').className=ok?'ok':''}
 const why=e=>{const c=String(e?.code||e?.message||e);return /permission.denied/i.test(c)?'Firebase رفض: قواعد قاعدة البيانات (Rules) ما تسمح':c};
 async function run(p){
@@ -414,18 +414,18 @@ const API_KEY='AIzaSyCVMrpeisKpPiZvHbIjzaFSFJDc_FTx4sI';
 function cloud(){
   if(API_KEY.startsWith('PASTE')||!window.firebase?.database){
     local();
-    return net(API_KEY.startsWith('PASTE')?'❌ غير متصل بـ Firebase: حط المفتاح في الملف. الحفظ على هذا الجهاز فقط.':'❌ غير متصل بـ Firebase: ما تحمّلت مكتبته. افتح الملف في متصفح Chrome أو Safari مع إنترنت. الحفظ على هذا الجهاز فقط.');
+    return net(API_KEY.startsWith('PASTE')?'❌ غير متصل بـ قاعدة بيانات أبو نايف : حط المفتاح في الملف. الحفظ على هذا الجهاز فقط.':'❌ غير متصل بـ قاعدة بيانات أبو نايف : ما تحمّلت مكتبته. افتح الملف في متصفح Chrome أو Safari مع إنترنت. الحفظ على هذا الجهاز فقط.');
   }
   firebase.initializeApp({apiKey:API_KEY,authDomain:'alnoaif.firebaseapp.com',projectId:'alnoaif',databaseURL:'https://alnoaif-default-rtdb.firebaseio.com'});
   const ref=firebase.database().ref('hisabat2027');
   let denied=false,seen=false;
   const fail=e=>{denied=true;net('❌ ما نقدر نقرا البيانات. '+why(e));say('')};
-  net('⏳ جاري الاتصال بـ Firebase…');
-  setTimeout(()=>{if(!seen&&!denied)net('❌ ما اتصلنا بـ Firebase. تأكد من الإنترنت ومن رابط قاعدة البيانات.')},10000);
+  net('⏳ جاري الاتصال بـ قاعدة بيانات أبو نايف …');
+  setTimeout(()=>{if(!seen&&!denied)net('❌ ما اتصلنا بـ قاعدة بيانات أبو نايف . تأكد من الإنترنت ومن رابط قاعدة البيانات.')},10000);
   firebase.database().ref('.info/connected').on('value',x=>{
     if(denied)return;
-    if(x.val()){seen=true;net('✅ متصل بـ Firebase',true)}
-    else if(seen)net('⚠️ انقطع الاتصال بـ Firebase. لا تقفل الصفحة لين يرجع.');
+    if(x.val()){seen=true;net('✅ متصل بـ قاعدة بيانات أبو نايف ',true)}
+    else if(seen)net('⚠️ انقطع الاتصال بـ قاعدة بيانات أبو نايف . لا تقفل الصفحة لين يرجع.');
   });
   store={put:x=>ref.child(x.id).set(JSON.parse(JSON.stringify(x))),del:id=>ref.child(id).remove()};
   say('جاري التحميل…');
@@ -434,4 +434,4 @@ function cloud(){
 cloud();
 </script>
 </body>
-</html>
+</html> 
