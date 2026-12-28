@@ -71,7 +71,7 @@ th{color:var(--mut)}td button{padding:4px 10px;font-size:16px}td:last-child{whit
 <div>المكسب أو الخسارة<b id="dNet">–</b></div>
 </div>
 
-<div class="tabs"><button id="tSale" class="on">بيع</button><button id="tBuy">شراء من مورد</button><button id="tPaid">سداد المورد</button></div>
+<div class="tabs"><button id="tSale" class="on">بيع</button><button id="tBuy">شراء من مورد</button><button id="tPaid">سداد المورد</button><button id="tOrder">طلب من المورد</button></div>
 
 <div class="form" id="sale">
 <label>عدد الحبات (نص = 0.5)<input id="qty" inputmode="decimal"></label>
@@ -109,11 +109,24 @@ th{color:var(--mut)}td button{padding:4px 10px;font-size:16px}td:last-child{whit
 <label>المبلغ اللي سددته<input id="paidAmt" inputmode="decimal"></label>
 <button class="save wide" id="addPaid" disabled>سجّل السداد</button>
 </div>
+<div class="form" id="order" hidden>
+<label>اسم المورد
+  <div class="name-field">
+    <input id="orderFrom" list="nameList" placeholder="اكتب أو اختر…">
+    <button type="button" class="add-new" data-new="orderFrom">＋ جديد</button>
+  </div>
+</label>
+<label>عدد الحبات المطلوبة<input id="orderQty" inputmode="decimal"></label>
+<label>التاريخ المطلوب<input id="orderDue" type="date"></label>
+<button class="save wide" id="addOrder" disabled>سجّل الطلب</button>
+</div>
 <button id="cancel" hidden>إلغاء التعديل</button>
 <p id="msg" role="status">جاري التحميل…</p>
 
 <datalist id="nameList"></datalist>
 
+<h2>طلبات المورد المنتظرة</h2>
+<div class="scroll"><table><thead><tr><th>التاريخ المطلوب</th><th>المورد</th><th>الحبات</th><th>الحالة</th><th>تاريخ الطلب</th><th></th></tr></thead><tbody id="orders"></tbody></table></div>
 <div class="two"><div>
 <h2>المشتريات</h2>
 <div class="scroll"><table><thead><tr><th>التاريخ</th><th>اشتريت من</th><th>الحبات</th><th>رأس المال</th><th></th></tr></thead><tbody id="buys"></tbody></table></div>
@@ -196,13 +209,40 @@ async function run(p){
   }catch(e){say('ما انحفظ. '+why(e));return false}
 }
 
+// الطلبات المنتظرة تظهر كلها مهما كان اليوم المختار، ولا تدخل في الحسابات
+function renderOrders(){
+  const body=$('orders'),today=key(Date.now());body.textContent='';
+  const list=rows.filter(r=>r.type==='order').sort((a,b)=>(a.due||'').localeCompare(b.due||''));
+  list.forEach(r=>{
+    const tr=body.insertRow(),late=r.due<today;
+    [day(r.due+'T12:00'),r.supplier||'—',r.qty].forEach(v=>cell(tr,v));
+    cell(tr,late?'متأخر':r.due===today?'مطلوب اليوم':'منتظر',late?'debt':'');
+    cell(tr,day(r.date));
+    const td=cell(tr,'');btn(td,'واتساب',()=>sendOrder(r));btn(td,'وصل الطلب',()=>receive(r));btn(td,'تعديل',()=>edit(r));del(td,r);
+  });
+  if(!list.length){const td=cell(body.insertRow(),'لا توجد طلبات منتظرة.');td.colSpan=6;td.style.textAlign='center'}
+}
+// إرسال الطلب للمورد: يفتح واتساب والرسالة جاهزة، وأنت تختار جهة الاتصال
+function sendOrder(r){
+  const name=r.supplier&&!r.supplier.includes('*')?' '+r.supplier:'';
+  const text=`السلام عليكم${name}\nأبغى طلب جديد:\nعدد الحبات: ${r.qty}\nالتاريخ المطلوب: ${day(r.due+'T12:00')}\nوشكرًا لك.`;
+  location.href='https://wa.me/?text='+encodeURIComponent(text);
+}
+// وصول الطلب: يفتح نموذج الشراء معبأ، وعند الحفظ يتحول الطلب نفسه إلى شراء
+function receive(r){
+  reset();tab('buy');editing=r;$('cancel').hidden=false;
+  fill({supplier:r.supplier,pieces:r.qty});$('addBuy').textContent='سجّل وصول الطلب';
+  $('buy').scrollIntoView();say('تأكد من عدد الحبات اللي وصلت، واكتب رأس المال ثم احفظ.');
+}
 function render(){
+  renderOrders();
   $('sales').textContent='';$('buys').textContent='';$('paids').textContent='';
   const now=cur(),d={total:0,cash:0,debt:0,cap:0,free:0,paid:0};
   $('date').value=now;$('dayTitle').textContent=day(now+'T12:00');
   const owing=new Set(rows.filter(r=>left(r)>0).map(r=>key(r.date)));
-  $('days').replaceChildren(new Option('الأيام المسجلة',''),...[...new Set(rows.map(r=>key(r.date)))].sort().reverse().map(k=>new Option(day(k+'T12:00')+(owing.has(k)?' (فيه دين)':''),k)));
+  $('days').replaceChildren(new Option('الأيام المسجلة',''),...[...new Set(rows.filter(r=>r.type!=='order').map(r=>key(r.date)))].sort().reverse().map(k=>new Option(day(k+'T12:00')+(owing.has(k)?' (فيه دين)':''),k)));
   [...rows].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
+    if(r.type==='order')return;
     if(r.type==='paid'){
       if(key(r.date)!==now)return;d.paid+=r.amount;
       const tr=$('paids').insertRow();
@@ -222,7 +262,7 @@ function render(){
     [day(r.date),r.buyer||'—',r.qty,r.price?money(r.price):'—',money(sum)].forEach(v=>cell(tr,v));
     cell(tr,owes?'دين'+(part?'، دفع '+money(part)+' وباقي '+money(rest):'')+(r.due?'، يسدد '+day(r.due+'T12:00'):''):r.pay==='debt'?'دين مسدد':gift?'تخزينه':'كاش',owes?'debt':'');
     const td=cell(tr,'');
-    if(owes){btn(td,'دفعة',()=>pay(r));btn(td,'سدّد الكل',()=>run(store.put({...r,paid:true})))}
+    if(owes){btn(td,'دفعة',()=>pay(r));btn(td,'سدّد الكل',()=>run(store.put({...r,paid:true,paidAt:new Date().toISOString()})))}
     if(r.pay==='debt'&&!r.paid&&r.payments?.length)btn(td,'إلغاء آخر دفعة',b=>{if(b.dataset.sure)run(store.put({...r,payments:r.payments.slice(0,-1)}));else{b.dataset.sure=1;b.textContent='متأكد؟'}});
     btn(td,'تعديل',()=>edit(r));del(td,r);
   });
@@ -240,7 +280,7 @@ async function pay(r){
   if(await run(store.put({...r,payments:[...(r.payments||[]),{amount,date:new Date().toISOString()}]})))
     say(amount===rest?'تم سداد الدين كامل.':'تسجلت الدفعة '+money(amount)+'، والباقي '+money(Math.round((rest-amount)*100)/100)+'.');
 }
-function ready(){$('addSale').disabled=$('addBuy').disabled=$('addPaid').disabled=false;say('')}
+function ready(){$('addSale').disabled=$('addBuy').disabled=$('addPaid').disabled=$('addOrder').disabled=false;say('')}
 const newRow=o=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:(cur()===key(Date.now())?new Date():new Date(cur()+'T12:00')).toISOString(),...o});
 
 function local(){
@@ -258,19 +298,20 @@ $('date').onchange=$('days').onchange=e=>go(e.target.value);
 function fill(o){for(const k in o)$(k).value=o[k]||''}
 function reset(){
   editing=null;$('cancel').hidden=true;$('addSale').textContent='سجّل البيع';$('addBuy').textContent='سجّل الشراء';
-  fill({qty:'',price:'',sum:'',buyer:'',due:'',pieces:'',cost:'',supplier:'',paidTo:'',paidAmt:''});$('addPaid').textContent='سجّل السداد';
+  fill({qty:'',price:'',sum:'',buyer:'',due:'',pieces:'',cost:'',supplier:'',paidTo:'',paidAmt:'',orderFrom:'',orderQty:'',orderDue:''});$('addOrder').textContent='سجّل الطلب';$('addPaid').textContent='سجّل السداد';
   $('pay').value='cash';$('dueBox').hidden=true;$('sum').placeholder='';
 }
 function edit(r){
   reset();editing=r;tab(r.type);$('cancel').hidden=false;
   if(r.type==='paid'){fill({paidTo:r.supplier,paidAmt:r.amount});$('addPaid').textContent='احفظ التعديل'}
+  else if(r.type==='order'){fill({orderFrom:r.supplier,orderQty:r.qty,orderDue:r.due});$('addOrder').textContent='احفظ التعديل'}
   else if(r.type==='buy'){fill({pieces:pieces(r),cost:r.cost,supplier:r.supplier});$('addBuy').textContent='احفظ التعديل'}
   else{fill({qty:r.qty,price:r.price,sum:r.total,buyer:r.buyer,due:r.due});$('pay').value=r.pay;$('dueBox').hidden=r.pay!=='debt';$('addSale').textContent='احفظ التعديل'}
   $(r.type).scrollIntoView();
 }
 const record=o=>editing?{...editing,...o}:newRow(o);
-function tab(t){for(const [id,b] of [['sale','tSale'],['buy','tBuy'],['paid','tPaid']]){$(id).hidden=id!==t;$(b).className=id===t?'on':''}}
-$('tSale').onclick=()=>{reset();tab('sale')};$('tBuy').onclick=()=>{reset();tab('buy')};$('tPaid').onclick=()=>{reset();tab('paid')};$('cancel').onclick=reset;
+function tab(t){for(const [id,b] of [['sale','tSale'],['buy','tBuy'],['paid','tPaid'],['order','tOrder']]){$(id).hidden=id!==t;$(b).className=id===t?'on':''}}
+$('tSale').onclick=()=>{reset();tab('sale')};$('tBuy').onclick=()=>{reset();tab('buy')};$('tPaid').onclick=()=>{reset();tab('paid')};$('tOrder').onclick=()=>{reset();tab('order')};$('cancel').onclick=()=>{reset();say('')};
 $('qty').oninput=$('price').oninput=()=>{const t=num($('qty').value)*num($('price').value);$('sum').placeholder=t>0?money(t):''};
 $('pay').onchange=()=>$('dueBox').hidden=$('pay').value!=='debt';
 
@@ -286,7 +327,16 @@ $('addSale').onclick=async()=>{
 $('addBuy').onclick=async()=>{
   const qty=num($('pieces').value),cost=num($('cost').value),supplier=$('supplier').value.trim();
   if(!(qty>0)||!(cost>=0))return say('اكتب عدد الحبات، ورأس المال رقم أو اتركه فاضي.');
-  if(await run(store.put(record({type:'buy',qty,cost,supplier})))){
+  if(await run(store.put(record({type:'buy',qty,cost,supplier,...(editing?.type==='order'?{date:newRow({}).date,orderedAt:editing.date}:{})})))){
+    if(supplier)addSavedName(supplier);
+    reset();
+  }
+};
+$('addOrder').onclick=async()=>{
+  const qty=num($('orderQty').value),due=$('orderDue').value,supplier=$('orderFrom').value.trim();
+  if(!(qty>0))return say('اكتب عدد الحبات المطلوبة.');
+  if(!due)return say('اختر التاريخ المطلوب.');
+  if(await run(store.put(record({type:'order',qty,due,supplier})))){
     if(supplier)addSavedName(supplier);
     reset();
   }
@@ -364,17 +414,17 @@ const API_KEY='AIzaSyCVMrpeisKpPiZvHbIjzaFSFJDc_FTx4sI';
 function cloud(){
   if(API_KEY.startsWith('PASTE')||!window.firebase?.database){
     local();
-    return net(API_KEY.startsWith('PASTE')?'❌ غير متصل بـ بقاعدة بيانات أبو نايف: حط المفتاح في الملف. الحفظ على هذا الجهاز فقط.':'❌ غير متصل بـ Firebase: ما تحمّلت مكتبته. افتح الملف في متصفح Chrome أو Safari مع إنترنت. الحفظ على هذا الجهاز فقط.');
+    return net(API_KEY.startsWith('PASTE')?'❌ غير متصل بـ Firebase: حط المفتاح في الملف. الحفظ على هذا الجهاز فقط.':'❌ غير متصل بـ Firebase: ما تحمّلت مكتبته. افتح الملف في متصفح Chrome أو Safari مع إنترنت. الحفظ على هذا الجهاز فقط.');
   }
   firebase.initializeApp({apiKey:API_KEY,authDomain:'alnoaif.firebaseapp.com',projectId:'alnoaif',databaseURL:'https://alnoaif-default-rtdb.firebaseio.com'});
   const ref=firebase.database().ref('hisabat2027');
   let denied=false,seen=false;
   const fail=e=>{denied=true;net('❌ ما نقدر نقرا البيانات. '+why(e));say('')};
-  net('⏳ جاري الاتصال بـ قاعدة بيانان أبو نايف …');
+  net('⏳ جاري الاتصال بـ Firebase…');
   setTimeout(()=>{if(!seen&&!denied)net('❌ ما اتصلنا بـ Firebase. تأكد من الإنترنت ومن رابط قاعدة البيانات.')},10000);
   firebase.database().ref('.info/connected').on('value',x=>{
     if(denied)return;
-    if(x.val()){seen=true;net('✅ متصل بـ قاعدة بيانات أبو نايف',true)}
+    if(x.val()){seen=true;net('✅ متصل بـ Firebase',true)}
     else if(seen)net('⚠️ انقطع الاتصال بـ Firebase. لا تقفل الصفحة لين يرجع.');
   });
   store={put:x=>ref.child(x.id).set(JSON.parse(JSON.stringify(x))),del:id=>ref.child(id).remove()};
@@ -384,4 +434,4 @@ function cloud(){
 cloud();
 </script>
 </body>
-</html> 
+</html>
